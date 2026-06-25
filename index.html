@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Algorithm Analysis Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+.bar{
+display:inline-block;
+width:8px;
+margin:1px;
+background:#3b82f6;
+}
+</style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen p-6">
+
+<div class="max-w-7xl mx-auto">
+
+<h1 class="text-5xl font-bold text-center">
+Algorithm Analysis Dashboard
+</h1>
+
+<p class="text-center text-gray-300 mb-6">
+Bubble Sort vs Merge Sort vs Quick Sort
+</p>
+
+<div class="bg-white text-black rounded-2xl p-6">
+
+<div class="flex gap-3 flex-wrap">
+
+<input id="numbers"
+class="border p-3 rounded w-full"
+placeholder="Enter numbers separated by commas">
+
+<button onclick="generateRandom()"
+class="bg-blue-600 text-white px-4 py-2 rounded">
+Generate Random Data
+</button>
+
+<button onclick="compareAlgorithms()"
+class="bg-green-600 text-white px-4 py-2 rounded">
+Compare Algorithms
+</button>
+
+<button onclick="downloadCSV()"
+class="bg-orange-600 text-white px-4 py-2 rounded">
+Export CSV
+</button>
+
+<button onclick="resetDashboard()"
+class="bg-red-600 text-white px-4 py-2 rounded">
+Reset
+</button>
+
+</div>
+
+<div class="grid md:grid-cols-3 gap-4 mt-6">
+
+<div class="bg-blue-50 p-4 rounded">
+<h3 class="font-bold">Bubble Sort</h3>
+<p id="bubbleTime">0 ms</p>
+<p>Complexity: O(n²)</p>
+</div>
+
+<div class="bg-green-50 p-4 rounded">
+<h3 class="font-bold">Merge Sort</h3>
+<p id="mergeTime">0 ms</p>
+<p>Complexity: O(n log n)</p>
+</div>
+
+<div class="bg-yellow-50 p-4 rounded">
+<h3 class="font-bold">Quick Sort</h3>
+<p id="quickTime">0 ms</p>
+<p>Complexity: O(n log n)</p>
+</div>
+
+</div>
+
+<div class="mt-6">
+<h2 class="font-bold text-xl">Array Visualization</h2>
+<div id="visualization"
+class="h-48 flex items-end border mt-2 overflow-hidden">
+</div>
+</div>
+
+<div class="mt-6">
+<canvas id="barChart"></canvas>
+</div>
+
+<div class="mt-6">
+<canvas id="lineChart"></canvas>
+</div>
+
+<div class="mt-6">
+<h2 class="text-xl font-bold">Performance History</h2>
+
+<table class="w-full border mt-2">
+<thead>
+<tr>
+<th class="border">Size</th>
+<th class="border">Bubble</th>
+<th class="border">Merge</th>
+<th class="border">Quick</th>
+</tr>
+</thead>
+
+<tbody id="history"></tbody>
+
+</table>
+</div>
+
+<div id="winner"
+class="text-center text-2xl font-bold mt-6">
+</div>
+
+</div>
+</div>
+
+<script>
+
+let barChart,lineChart;
+let historyData=[];
+
+function generateRandom(){
+
+ let arr=[];
+
+ for(let i=0;i<100;i++){
+   arr.push(Math.floor(Math.random()*500));
+ }
+
+ document.getElementById('numbers').value=
+ arr.join(',');
+
+ drawBars(arr);
+}
+
+function drawBars(arr){
+
+ let div=document.getElementById('visualization');
+
+ div.innerHTML='';
+
+ arr.slice(0,80).forEach(v=>{
+
+   let b=document.createElement('div');
+
+   b.className='bar';
+
+   b.style.height=(v/2)+'px';
+
+   div.appendChild(b);
+ });
+}
+
+function bubbleSort(arr){
+
+ let n=arr.length;
+
+ for(let i=0;i<n;i++){
+
+   for(let j=0;j<n-i-1;j++){
+
+      if(arr[j]>arr[j+1]){
+
+         [arr[j],arr[j+1]]=
+         [arr[j+1],arr[j]];
+      }
+   }
+ }
+}
+
+function mergeSort(arr){
+
+ if(arr.length<=1)
+ return arr;
+
+ let mid=Math.floor(arr.length/2);
+
+ return merge(
+ mergeSort(arr.slice(0,mid)),
+ mergeSort(arr.slice(mid))
+ );
+}
+
+function merge(left,right){
+
+ let result=[];
+
+ while(left.length && right.length){
+
+   if(left[0]<right[0])
+      result.push(left.shift());
+
+   else
+      result.push(right.shift());
+ }
+
+ return [...result,...left,...right];
+}
+
+function quickSort(arr){
+
+ if(arr.length<=1)
+ return arr;
+
+ let pivot=arr[arr.length-1];
+
+ let left=[];
+ let right=[];
+
+ for(let i=0;i<arr.length-1;i++){
+
+   if(arr[i]<pivot)
+      left.push(arr[i]);
+
+   else
+      right.push(arr[i]);
+ }
+
+ return [
+ ...quickSort(left),
+ pivot,
+ ...quickSort(right)
+ ];
+}
+
+async function compareAlgorithms(){
+
+ let nums =
+ document.getElementById('numbers')
+ .value
+ .split(',')
+ .map(x=>Number(x.trim()))
+ .filter(x=>!isNaN(x));
+
+ if(nums.length===0){
+   alert("Enter valid numbers");
+   return;
+ }
+
+ drawBars(nums);
+
+ const response = await fetch("http://127.0.0.1:5000/compare",{
+     method:"POST",
+     headers:{
+         "Content-Type":"application/json"
+     },
+     body:JSON.stringify({numbers:nums})
+ });
+
+ const data = await response.json();
+
+ let bubble=data.bubble;
+ let mergeT=data.merge;
+ let quick=data.quick;
+
+ document.getElementById("bubbleTime").innerHTML =
+ bubble.toFixed(4)+" ms";
+
+ document.getElementById("mergeTime").innerHTML =
+ mergeT.toFixed(4)+" ms";
+
+ document.getElementById("quickTime").innerHTML =
+ quick.toFixed(4)+" ms";
+
+ let values=[bubble,mergeT,quick];
+
+ let names=[
+ "Bubble Sort",
+ "Merge Sort",
+ "Quick Sort"
+ ];
+
+ let min=Math.min(...values);
+
+ document.getElementById("winner").innerHTML=
+ "🏆 Fastest Algorithm: "+names[values.indexOf(min)];
+
+ historyData.push({
+     size:nums.length,
+     bubble:bubble,
+     merge:mergeT,
+     quick:quick
+ });
+
+ updateTable();
+ drawCharts(bubble,mergeT,quick);
+}
+
+function updateTable(){
+
+ let tb=
+ document.getElementById('history');
+
+ tb.innerHTML='';
+
+ historyData.forEach(r=>{
+
+ tb.innerHTML+=`
+ <tr>
+ <td class="border">${r.size}</td>
+ <td class="border">${r.bubble.toFixed(3)}</td>
+ <td class="border">${r.merge.toFixed(3)}</td>
+ <td class="border">${r.quick.toFixed(3)}</td>
+ </tr>`;
+ });
+}
+
+function drawCharts(b,m,q){
+
+ if(barChart)
+ barChart.destroy();
+
+ barChart=
+ new Chart(
+ document.getElementById('barChart'),
+ {
+ type:'bar',
+ data:{
+ labels:[
+ 'Bubble',
+ 'Merge',
+ 'Quick'
+ ],
+ datasets:[{
+ label:'Execution Time (ms)',
+ data:[b,m,q]
+ }]
+ }
+ });
+
+ if(lineChart)
+ lineChart.destroy();
+
+ lineChart=
+ new Chart(
+ document.getElementById('lineChart'),
+ {
+ type:'line',
+ data:{
+ labels:
+ historyData.map(x=>x.size),
+
+ datasets:[
+ {
+ label:'Bubble',
+ data:
+ historyData.map(x=>x.bubble)
+ },
+ {
+ label:'Merge',
+ data:
+ historyData.map(x=>x.merge)
+ },
+ {
+ label:'Quick',
+ data:
+ historyData.map(x=>x.quick)
+ }
+ ]
+ }
+ });
+}
+
+function downloadCSV(){
+
+ let csv=
+ "Size,Bubble,Merge,Quick\n";
+
+ historyData.forEach(r=>{
+
+ csv+=
+ `${r.size},${r.bubble},${r.merge},${r.quick}\n`;
+ });
+
+ let blob=
+ new Blob([csv],
+ {type:'text/csv'});
+
+ let a=
+ document.createElement('a');
+
+ a.href=
+ URL.createObjectURL(blob);
+
+ a.download=
+ 'algorithm_results.csv';
+
+ a.click();
+}
+
+function resetDashboard(){
+ location.reload();
+}
+
+</script>
+
+</body>
+</html>
